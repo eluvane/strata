@@ -1,0 +1,13 @@
+/target/
+*.pdb
+*.so
+*.so.*
+*.dll
+/tests/consumer/target/
+/reports/
+__pycache__/
+*.pyc
+/bin/
+/runtime/
+/notices/
+/.ruff_cache/

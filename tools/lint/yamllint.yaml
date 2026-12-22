@@ -1,0 +1,19 @@
+---
+extends: default
+rules:
+  line-length:
+    max: 120
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  key-duplicates:
+    forbid-duplicated-merge-keys: true
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  anchors:
+    forbid-undeclared-aliases: true
+    forbid-duplicated-anchors: true
+    forbid-unused-anchors: true

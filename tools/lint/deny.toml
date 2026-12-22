@@ -1,0 +1,22 @@
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.95
+allow = ["ISC", "MIT"]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "deny"
+multiple-versions-include-dev = true
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+required-git-spec = "rev"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

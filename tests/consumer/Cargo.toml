@@ -1,0 +1,60 @@
+[package]
+name = "mvcc-consumer"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[features]
+cuda = ["vram-mvcc/cuda"]
+
+[dependencies]
+vram-mvcc = { path = "../.." }
+
+[lints.rust]
+warnings = { level = "deny", priority = -2 }
+future_incompatible = { level = "deny", priority = -1 }
+unsafe_op_in_unsafe_fn = "deny"
+unused_unsafe = "deny"
+unused_must_use = "deny"
+improper_ctypes = "deny"
+improper_ctypes_definitions = "deny"
+ffi_unwind_calls = "deny"
+missing_unsafe_on_extern = "deny"
+unsafe_attr_outside_unsafe = "deny"
+static_mut_refs = "deny"
+unknown_lints = "deny"
+renamed_and_removed_lints = "deny"
+unfulfilled_lint_expectations = "deny"
+unconditional_panic = "deny"
+unreachable_pub = "deny"
+let_underscore_drop = "deny"
+non_ascii_idents = "deny"
+confusable_idents = "deny"
+mixed_script_confusables = "deny"
+uncommon_codepoints = "deny"
+unexpected_cfgs = "deny"
+unsafe_code = "deny"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+exit = "deny"
+mem_forget = "deny"
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+cast_precision_loss = "deny"
+cast_ptr_alignment = "deny"
+cast_lossless = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"

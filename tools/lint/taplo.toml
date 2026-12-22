@@ -1,0 +1,13 @@
+[schema]
+enabled = false
+
+[formatting]
+align_entries = false
+align_comments = false
+column_width = 100
+indent_string = "  "
+reorder_keys = false
+reorder_arrays = false
+reorder_inline_tables = false
+trailing_newline = true
+crlf = false

@@ -1,0 +1,274 @@
+---
+name: CI
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'Full' || 'CI' }} · ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      gpu_runner:
+        description: Optional trusted NVIDIA runner on the default branch
+        type: choice
+        required: true
+        default: none
+        options: [none, Windows, Linux]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strata-ci-${{ github.actor }}-${{ github.triggering_actor }}-${{ github.ref }}-${{ github.event.forced }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.event.forced == true }}
+
+jobs:
+  paths:
+    name: Paths
+    if: >-
+      github.actor == 'eluvane' && github.triggering_actor == 'eluvane' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.event.forced == true && github.event.deleted == false))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      host: ${{ steps.plan.outputs.host }}
+      model: ${{ steps.plan.outputs.model }}
+      hardware: ${{ steps.plan.outputs.hardware }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select jobs
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          GPU_RUNNER: ${{ inputs.gpu_runner || 'none' }}
+        run: python3 tools/ci.py plan
+
+      - name: Upload validation plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strata-plan-${{ github.run_attempt }}
+          path: reports/plan.json
+          if-no-files-found: error
+          retention-days: 7
+
+  lint:
+    name: Lint
+    needs: paths
+    if: github.triggering_actor == 'eluvane'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install lint tools
+        run: |
+          rustup component add clippy rustfmt
+          cargo install cargo-deny --locked --version 0.20.2
+          python -m pip install ruff==0.17.8 taplo==0.9.3 yamllint==1.38.0 \
+            shellcheck-py==0.12.0.1 shfmt-py==4.3.0 actionlint-py==1.7.12.25 zizmor==1.33.1
+
+      - name: Check sources and workflows
+        run: python tools/run.py lint --out reports/lint
+
+      - name: Upload lint results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strata-check-lint
+          path: reports/lint
+          if-no-files-found: error
+          retention-days: 7
+
+  host:
+    name: ${{ matrix.platform }} (Rust ${{ matrix.rust }})
+    needs: paths
+    if: github.triggering_actor == 'eluvane' && needs.paths.outputs.host == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        rust: ["1.88.0", stable]
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+            lane: cpu
+          - os: windows-latest
+            platform: Windows
+            lane: windows
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+      LANE: ${{ matrix.lane }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - name: Check host library and external consumer
+        run: |
+          options=()
+          if [[ "$LANE" == windows && "$RUSTUP_TOOLCHAIN" == stable ]]; then
+            rustup component add clippy rustfmt
+            options+=(--lint)
+          fi
+          python tools/run.py "$LANE" "${options[@]}" --out "reports/$LANE"
+
+      - name: Upload host results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strata-check-${{ matrix.lane }}-${{ matrix.rust }}
+          path: reports/${{ matrix.lane }}
+          if-no-files-found: error
+          retention-days: 7
+
+  model:
+    name: CUDA model (Linux)
+    needs: paths
+    if: github.triggering_actor == 'eluvane' && needs.paths.outputs.model == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Install CUDA headers and offline compiler
+        run: |
+          python -m pip install clang-tidy==23.1.8
+          python -m pip install --target "$RUNNER_TEMP/cuda" \
+            nvidia-cuda-runtime-cu12==12.9.79 nvidia-cuda-nvrtc-cu12==12.9.86 nvidia-cuda-nvcc-cu12==12.9.86
+          echo "CUDA_INCLUDE_DIR=$RUNNER_TEMP/cuda/nvidia/cuda_runtime/include" >> "$GITHUB_ENV"
+
+      - name: Check driver model
+        run: python tools/run.py lint-model --out reports/lint-model
+
+      - name: Rebuild PTX and assemble kernels
+        run: |
+          python tools/build_ptx.py --nvrtc "$RUNNER_TEMP/cuda/nvidia/cuda_nvrtc/lib/libnvrtc.so.12" --check
+          "$RUNNER_TEMP/cuda/nvidia/cuda_nvcc/bin/ptxas" -arch=sm_86 examples/kernels/queries.ptx \
+            -o "$RUNNER_TEMP/queries.cubin"
+
+      - name: Validate CUDA behavior on the driver model
+        run: bash tests/model/run.sh --out reports/model
+
+      - name: Upload model results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strata-check-model
+          path: |
+            reports/lint-model
+            reports/model
+          if-no-files-found: error
+          retention-days: 7
+
+  hardware:
+    name: NVIDIA (${{ inputs.gpu_runner || 'manual' }})
+    needs: paths
+    if: >-
+      github.triggering_actor == 'eluvane' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (inputs.gpu_runner == 'Windows' || inputs.gpu_runner == 'Linux') &&
+      needs.paths.outputs.hardware == 'true'
+    runs-on: [self-hosted, "${{ inputs.gpu_runner }}", X64, nvidia]
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate the NVIDIA driver
+        run: python tools/run.py hardware --out reports/gpu
+
+      - name: Verify hardware coverage
+        if: always()
+        run: python tools/job_summary.py reports/gpu/report.json
+
+      - name: Upload hardware results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strata-gpu-${{ inputs.gpu_runner }}-${{ github.run_attempt }}
+          path: reports/gpu
+          if-no-files-found: error
+          retention-days: 30
+
+  kernel:
+    name: Kernel
+    needs: [paths, lint, host, model, hardware]
+    if: always() && github.triggering_actor == 'eluvane' && needs.paths.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify selected jobs
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: python3 tools/ci.py verify
+
+  full:
+    name: Full
+    needs: kernel
+    if: >-
+      always() && github.triggering_actor == 'eluvane' &&
+      github.event_name == 'workflow_dispatch' && needs.kernel.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require completed validation
+        env:
+          VALIDATION: ${{ needs.kernel.result }}
+        run: test "$VALIDATION" = success
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download validation reports
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        with:
+          pattern: strata-check-*
+          path: reports
+
+      - name: Verify Linux, Windows and model coverage
+        run: python3 tools/ci.py full

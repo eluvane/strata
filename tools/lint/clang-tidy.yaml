@@ -1,0 +1,46 @@
+---
+Checks: >-
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-core.*,
+  clang-analyzer-deadcode.DeadStores,
+  clang-analyzer-unix.Malloc,
+  clang-analyzer-unix.MallocSizeof,
+  clang-analyzer-unix.cstring.*,
+  clang-analyzer-security.ArrayBound,
+  clang-analyzer-security.MmapWriteExec,
+  clang-analyzer-security.PointerSub,
+  clang-analyzer-security.insecureAPI.strcpy,
+  clang-analyzer-security.insecureAPI.UncheckedReturn,
+  bugprone-assert-side-effect,
+  bugprone-branch-clone,
+  bugprone-implicit-widening-of-multiplication-result,
+  bugprone-integer-division,
+  bugprone-macro-parentheses,
+  bugprone-macro-repeated-side-effects,
+  bugprone-misplaced-widening-cast,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memory-comparison,
+  bugprone-suspicious-memset-usage,
+  bugprone-too-small-loop-variable,
+  cert-err34-c,
+  cert-str34-c
+WarningsAsErrors: '*'
+SystemHeaders: false
+FormatStyle: none
+ExtraArgs:
+  - -Wall
+  - -Wextra
+  - -Wpedantic
+  - -Wconversion
+  - -Wsign-conversion
+  - -Wshadow
+  - -Wundef
+  - -Wformat=2
+  - -Wformat-security
+  - -Wstrict-prototypes
+  - -Wmissing-prototypes
+  - -Wcast-align
+  - -Wwrite-strings
+  - -Wvla
+  - -Werror

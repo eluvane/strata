@@ -1,0 +1,7 @@
+allow-unwrap-in-consts = false
+allow-expect-in-consts = false
+allow-dbg-in-tests = false
+allow-print-in-tests = false
+check-private-items = true
+check-incompatible-msrv-in-tests = true
+accept-comment-above-attributes = false

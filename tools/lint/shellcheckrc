@@ -1,0 +1,5 @@
+enable=check-set-e-suppressed
+enable=check-extra-masked-returns
+enable=check-unassigned-uppercase
+enable=quote-safe-variables
+external-sources=false
