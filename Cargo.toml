@@ -4,6 +4,8 @@ version = "0.2.0-dev.1"
 edition = "2021"
 rust-version = "1.88"
 description = "Versioned buffers with page-level copy-on-write for CUDA and host memory"
+repository = "https://github.com/eluvane/strata"
+license-file = "LICENSE"
 publish = false
 
 [features]

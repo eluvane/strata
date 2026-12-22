@@ -66,7 +66,7 @@ def lint_tool(name):
 
 
 def source_files(root):
-    for name in ("Cargo.toml", "Cargo.lock", ".clippy.toml", LINT / "shellcheckrc"):
+    for name in ("Cargo.toml", "Cargo.lock", "LICENSE", ".clippy.toml", LINT / "shellcheckrc"):
         yield root / name
     extensions = {".rs", ".toml", ".lock", ".cu", ".ptx", ".c", ".sh", ".py", ".yml", ".yaml"}
     for folder in ("src", "tests", "examples", "tools", ".github"):
